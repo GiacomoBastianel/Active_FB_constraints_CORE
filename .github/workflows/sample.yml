@@ -2,6 +2,9 @@ name: Sample data (temporary)
 on:
   push:
     branches: [sample-data]
+    paths: ['.github/workflows/sample.yml']
+permissions:
+  contents: write
 jobs:
   sample:
     runs-on: ubuntu-latest
@@ -14,8 +17,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python scripts/fetch_jao.py --start 2026-10-10 --time-budget 40
       - run: python scripts/fetch_substations.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sample
-          path: data/
-          retention-days: 3
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data && git commit -m "sample data" && git push origin HEAD:sample-data
