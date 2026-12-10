@@ -1,0 +1,21 @@
+name: Sample data (temporary)
+on:
+  push:
+    branches: [sample-data]
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python scripts/fetch_jao.py --start 2026-10-10 --time-budget 40
+      - run: python scripts/fetch_substations.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample
+          path: data/
+          retention-days: 3
