@@ -83,7 +83,7 @@
     drawLayer = L.layerGroup().addTo(map);
   }
 
-  function resetZones(colorFn, labelFn) {
+  function resetZones(colorFn, labelFn, lightFn) {
     labelLayer.clearLayers();
     for (const [z, layer] of Object.entries(zoneShapes)) {
       layer.setStyle({ fillColor: colorFn ? colorFn(z) : MID, fillOpacity: colorFn ? 0.75 : 0.35 });
@@ -91,7 +91,7 @@
       if (labelFn) {
         const t = labelFn(z);
         if (t) L.marker(labelPts[z], { pane: "zlabels", interactive: false, icon: L.divIcon({ className: "", iconSize: [0, 0],
-          html: `<div class="zone-label">${short(z)}<br><span class="val">${t}</span></div>` }) }).addTo(labelLayer);
+          html: `<div class="zone-label${lightFn && lightFn(z) ? " light" : ""}">${short(z)}<br><span class="val">${t}</span></div>` }) }).addTo(labelLayer);
       }
     }
   }
@@ -163,7 +163,8 @@
         const k = CORE.indexOf(z === "DE_LU" ? "DE" : z);
         if (k < 0 || p[k] == null) return "";
         return pa && pa[k] != null ? `${eur(pa[k])}<br><span class="rel">${signedEur(p[k])}</span>` : signedEur(p[k]);
-      });
+      },
+      (z) => { const k = CORE.indexOf(z === "DE_LU" ? "DE" : z); return k >= 0 && p[k] != null && Math.abs(p[k]) / pmax > 0.6; });
     drawLayer.clearLayers();
     // one drawing per element (several contingencies of the same element can be active together)
     const byEl = new Map();
