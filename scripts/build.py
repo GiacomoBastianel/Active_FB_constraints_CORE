@@ -80,6 +80,20 @@ def relative_prices(spread: pd.DataFrame) -> pd.DataFrame:
     return prices.sub(prices.mean(axis=1), axis=0).round(2)
 
 
+def absolute_prices(rel: pd.DataFrame) -> pd.DataFrame | None:
+    """Absolute zone prices: DE-LU day-ahead price (SMARD via Energy-Charts) + JAO spread of each zone to DE."""
+    files = sorted((RAW / "price_delu").glob("*.csv.gz"))
+    if not files or rel.empty:
+        return None
+    de = pd.concat([pd.read_csv(f) for f in files])
+    de["dateTimeUtc"] = pd.to_datetime(de["dateTimeUtc"], utc=True)
+    de = de.drop_duplicates("dateTimeUtc").set_index("dateTimeUtc")["price"].sort_index()
+    de = de.reindex(rel.index, method="ffill", tolerance=pd.Timedelta("59min"))
+    out = rel.sub(rel["DE"], axis=0).add(de, axis=0).round(2)
+    print(f"absolute prices for {out['DE'].notna().mean():.1%} of MTUs")
+    return out
+
+
 def mtu_hours(index: pd.DatetimeIndex) -> pd.Series:
     t = pd.Series(index, index=index)
     step = (t.shift(-1) - t).dt.total_seconds() / 3600
@@ -167,6 +181,7 @@ def main() -> None:
         raise SystemExit("no active constraint data yet")
     spread = load("spread")
     prices = relative_prices(spread) if not spread.empty else pd.DataFrame(columns=CORE)
+    absolute = absolute_prices(prices)
 
     act["tso"] = act["tso"].fillna("").astype(str)
     act["cnecName"] = act["cnecName"].fillna("").astype(str).str.strip()
@@ -220,11 +235,14 @@ def main() -> None:
                           _r(r.spread, 2), _int(r.f0core), _int(r.frm), _int(r.amr), _r(r.minRamFactor, 1)]
                          for r in g.itertuples(index=False)])
         pr = P.reindex(pd.DatetimeIndex(ts))
+        pa = absolute.reindex(pd.DatetimeIndex(ts)) if absolute is not None else None
         payload = {
             "t": [pd.Timestamp(t).strftime("%Y-%m-%dT%H:%MZ") for t in ts],
             "h": [float(hours.get(t, 1.0)) for t in ts],
             "p": [[None if pd.isna(v) else float(v) for v in row] for row in pr[CORE].values],
             "cs": [None if pd.isna(v) else float(v) for v in core_spread.reindex(pd.DatetimeIndex(ts)).values],
+            "pa": ([[None if pd.isna(v) else round(float(v), 2) for v in row] for row in pa[CORE].values]
+                   if pa is not None else None),
             "a": rows,
         }
         f = OUT / "mtu" / f"{month}.json"

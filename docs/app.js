@@ -154,10 +154,16 @@
   }
 
   function renderMtu(data, i) {
-    const p = data.p[i], rows = data.a[i];
+    const p = data.p[i], rows = data.a[i], pa = data.pa ? data.pa[i] : null;
+    const absVals = pa ? pa.filter((v) => v != null) : [];
+    const coreAvg = absVals.length ? absVals.reduce((s, v) => s + v, 0) / absVals.length : null;
     const pmax = niceMax(Math.max(5, ...p.filter((v) => v != null).map(Math.abs)));
     resetZones((z) => { const k = CORE.indexOf(z === "DE_LU" ? "DE" : z); return k >= 0 && p[k] != null ? priceColor(p[k], pmax) : "#cccccc"; },
-      (z) => { const k = CORE.indexOf(z === "DE_LU" ? "DE" : z); return k >= 0 && p[k] != null ? signedEur(p[k]) : ""; });
+      (z) => {
+        const k = CORE.indexOf(z === "DE_LU" ? "DE" : z);
+        if (k < 0 || p[k] == null) return "";
+        return pa && pa[k] != null ? `${eur(pa[k])}<br><span class="rel">${signedEur(p[k])}</span>` : signedEur(p[k]);
+      });
     drawLayer.clearLayers();
     // one drawing per element (several contingencies of the same element can be active together)
     const byEl = new Map();
@@ -172,6 +178,7 @@
     const hub = (k) => (k == null ? "" : short(META.hubCodes[k]));
     const sumSp = rows.reduce((s, r) => s + r[1], 0);
     $("#mtu-stats").innerHTML = `
+      <div class="stat"><div class="k">Core average price</div><div class="v">${coreAvg != null ? eur(coreAvg) : "–"}</div><div class="k">mean of 12 zones</div></div>
       <div class="stat"><div class="k">Active CNECs</div><div class="v">${rows.length}</div></div>
       <div class="stat"><div class="k">Core price spread (max − min)</div><div class="v">${eur(data.cs[i])}</div></div>
       <div class="stat"><div class="k">Sum of shadow prices</div><div class="v">${eur(sumSp, 0)}</div></div>`;
@@ -186,7 +193,8 @@
     $("#mtu-table").querySelectorAll("tbody tr").forEach((tr) => tr.addEventListener("click", () => {
       const e = ELS[+tr.dataset.el]; const b = L.latLngBounds(e.geo); map.fitBounds(b.pad(1.5), { maxZoom: 8 });
     }));
-    legend(`<div>Zone price vs Core average (€/MWh)</div>
+    legend(`<div>Zone colour: price vs Core average (€/MWh)</div>
+      <div class="hint">Labels: day-ahead price, and difference to the Core average</div>
       <div class="bar" style="background:linear-gradient(90deg,${[...CHEAP].reverse().concat(DEAR.slice(1)).join(",")})"></div>
       <div class="ticks"><span>−€${fmt(pmax)}</span><span>0</span><span>+€${fmt(pmax)}</span></div>
       <div style="margin-top:8px"></div>${spLegend("Shadow price (€/MW)")}`);

@@ -46,6 +46,9 @@ jobs:
           if [ -n "$START" ]; then ARGS="$ARGS --start $START"; fi
           python scripts/fetch_jao.py $ARGS
 
+      - name: Download the DE-LU day-ahead price (Energy-Charts)
+        run: python scripts/fetch_prices.py
+
       - name: Refresh substation locations (monthly, or on request)
         if: github.event.inputs.substations == 'true' || hashFiles('data/osm_substations.json.gz') == '' || github.event.schedule == '23 12 * * *'
         run: |

@@ -32,3 +32,7 @@ td .bar { display: inline-block; height: 6px; border-radius: 3px; background: va
 .sub2 { display: block; color: var(--text-2); font-size: 12px; }
 #stats-table th:nth-child(2), #mtu-table th:first-child, #occ-table th:first-child { text-align: left; }
 #stats-table td .bar { display: block; margin-top: 4px; }
+.zone-label .rel { font-weight: 500; font-size: 10px; opacity: .85; }
+.stats { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 1200px) { #mtu-stats { grid-template-columns: repeat(4, 1fr); } }
+#zone-stats, #detail .stats { grid-template-columns: repeat(3, 1fr); }
