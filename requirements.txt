@@ -1,0 +1,4 @@
+jao-py==0.8.9
+pandas>=2.2
+numpy>=1.26
+requests>=2.31

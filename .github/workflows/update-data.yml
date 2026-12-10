@@ -1,0 +1,72 @@
+name: Update data
+
+on:
+  schedule:
+    # 13:23 and 19:23 CET, after the day-ahead results are published
+    - cron: "23 12 * * *"
+    - cron: "23 18 * * *"
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Re-download JAO data from this delivery day (YYYY-MM-DD). Empty = continue"
+        required: false
+        default: ""
+      substations:
+        description: "Refresh substation locations from OpenStreetMap now"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download active constraints and price spreads from JAO
+        env:
+          START: ${{ github.event.inputs.start }}
+        run: |
+          ARGS="--time-budget 240"
+          if [ -n "$START" ]; then ARGS="$ARGS --start $START"; fi
+          python scripts/fetch_jao.py $ARGS
+
+      - name: Refresh substation locations (monthly, or on request)
+        if: github.event.inputs.substations == 'true' || hashFiles('data/osm_substations.json.gz') == '' || github.event.schedule == '23 12 * * *'
+        run: |
+          if [ "${{ github.event.inputs.substations }}" = "true" ] || [ ! -f data/osm_substations.json.gz ] || [ "$(date -u +%d)" = "01" ]; then
+            python scripts/fetch_substations.py
+          else
+            echo "not the first of the month - skipping"
+          fi
+
+      - name: Build map data
+        run: |
+          if [ -f scripts/build.py ]; then python scripts/build.py; else echo "build step not added yet"; fi
+
+      - name: Commit and push if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data docs
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Update data ($(date -u +%Y-%m-%dT%H:%MZ))"
+            git push
+          fi
