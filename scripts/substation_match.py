@@ -39,6 +39,9 @@ statia statie electrica de transformare
 kraftwerk kw kraftwerke power plant centrale nucleaire cnpe
 kv kva hs vvn vn zvn
 de la le les du des van der den het am an im
+trafo trafos transformer transformator pst ss sammelschiene busbar coupler kuppel
+weiss schwarz rot blau gelb grun gruen wit zwart rood blauw geel black white red blue green
+ge sw ws rt bl gn nord sud ost west
 """.split())
 
 
@@ -56,7 +59,8 @@ def tokens(name: str) -> list[str]:
     s = re.sub(r"[^a-z0-9]+", " ", s)
     out = []
     for t in s.split():
-        if t in STOP or t.isdigit() or re.fullmatch(r"\d+[a-z]?", t) or re.fullmatch(r"\d+kv", t):
+        if (t in STOP or t.isdigit() or re.fullmatch(r"\d+[a-z]?", t) or re.fullmatch(r"\d+kv", t)
+                or re.fullmatch(r"[a-z]{1,3}\d+[a-z]?", t)):          # equipment codes like TA01, L1
             continue
         out.append(t)
     return out
@@ -66,19 +70,23 @@ def score(q: list[str], c: list[str]) -> float:
     """Share of query tokens found in the candidate (abbreviations allowed), lightly penalising extra tokens."""
     if not q or not c:
         return 0.0
-    hit = 0.0
+    hit, total = 0.0, 0.0
     for t in q:
+        w = 0.2 if len(t) == 1 else 1.0           # lone letters (circuit names like "Y", "Z") count less
+        total += w
         if t in c:
-            hit += 1
+            hit += w
         elif len(t) == 1 and any(x.startswith(t) for x in c):           # "r" in "r sobota"
-            hit += 0.9
+            hit += w * 0.9
         elif len(t) >= 4 and any(x.startswith(t) or t.startswith(x) and len(x) >= 4 for x in c):
             hit += 0.85
         else:
             best = max(difflib.SequenceMatcher(None, t, x).ratio() for x in c)
             if best >= 0.85 and len(t) >= 5:
                 hit += best * 0.9
-    s = hit / len(q)
+    if not any(len(t) > 1 for t in q):
+        return 0.0
+    s = hit / total
     extra = max(0, len(c) - len(q))
     return s - 0.04 * extra
 
@@ -124,7 +132,7 @@ class Matcher:
                             continue
                         sc += 0.15 if s["voltage"] >= 200000 else 0.08 if s["voltage"] >= 110000 else 0
                         sc += 0.08 if op and op in s["operator"].lower() else 0
-                        sc -= 0 if i == 0 else 0.25                       # other country: needs a clearly better name
+                        sc -= 0 if i == 0 else 0.15                       # other country: needs a clearly better name
                         sc -= 0.05 if s["kind"] == "plant" else 0
                         if sc > bs:
                             best, bs = s, sc
@@ -137,13 +145,56 @@ class Matcher:
         return res
 
 
-def split_cne(cne: str) -> list[str]:
-    """Substation names from a CNE name like 'Altheim - Sittling 220' or 'PST Roehrsdorf 442'."""
+def clean_cne(cne: str) -> str:
     s = re.sub(r"\(.*?\)", " ", str(cne))
-    s = re.sub(r"^\s*(L|PST|TR|TRAFO|AT|T)\s+(\d+\s*kV\s*)?", " ", s, flags=re.I)
+    s = re.sub(r"^\s*(L|PST|TR|TRAFO|AT|T|LINE|LIGNE)\s+(\d+\s*kV\s*)?", " ", s, flags=re.I)
     s = re.sub(r"\b\d+\s*kV\b", " ", s, flags=re.I)
     s = re.sub(r"\bN0?\s*\d+\b", " ", s)
-    parts = [p.strip(" .") for p in re.split(r"\s+-\s+|\s*/\s*|\s+–\s+", s) if p.strip(" .")]
-    if len(parts) == 1 and "-" in parts[0] and " " not in parts[0].strip():
-        parts = [p for p in parts[0].split("-") if p]
-    return [p for p in parts if tokens(p)][:2]
+    return re.sub(r"\s+", " ", s).strip(" .")
+
+
+def candidate_splits(cne: str) -> list[list[str]]:
+    """Possible ways to read substation names out of a CNE name, best guesses first."""
+    s = clean_cne(cne)
+    out = []
+    spaced = [p.strip(" .") for p in re.split(r"\s+[-–/]\s+|\s*/\s*", s) if p.strip(" .")]
+    if len(spaced) >= 2:
+        out.append(spaced[:2])
+    # hyphens without spaces: try every cut of the hyphen-separated pieces into two names
+    head = spaced[0] if spaced else s
+    words = head.split(" ")
+    first = words[0]
+    if "-" in first:
+        pieces = [p for p in first.split("-") if p]
+        rest = " ".join(words[1:])
+        for k in range(1, len(pieces)):
+            out.append(["-".join(pieces[:k]), "-".join(pieces[k:]) + (" " + rest if rest else "")])
+    out.append([head])
+    if len(spaced) >= 2:
+        out.append([spaced[0]])
+    seen, uniq = set(), []
+    for cand in out:
+        cand = [c for c in cand if tokens(c)]
+        key = tuple(cand)
+        if cand and key not in seen:
+            seen.add(key); uniq.append(cand)
+    return uniq
+
+
+def split_cne(cne: str) -> list[str]:
+    c = candidate_splits(cne)
+    return c[0] if c else []
+
+
+def locate_cne(cne: str, country: str | None, tso: str | None, matcher: "Matcher") -> list[tuple[str, dict | None]]:
+    """Pick the reading of the CNE name whose substations match best (two matched names beat one)."""
+    best, best_key = [], (-1, -1.0)
+    for cand in candidate_splits(cne):
+        res = [(part, matcher.find(part, country, tso)) for part in cand]
+        found = [m for _, m in res if m]
+        key = (len(found), sum(m.get("score", 1.5) for m in found) / max(1, len(cand)))
+        if key > best_key:
+            best, best_key = res, key
+        if len(found) == 2:
+            break
+    return best

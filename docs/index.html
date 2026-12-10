@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Core active flow-based constraints</title>
+<meta name="description" content="Map and statistics of the active (binding) flow-based constraints in Core day-ahead market coupling, from JAO data.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="fb.css">
+</head>
+<body>
+<header class="top">
+  <div class="title">
+    <h1>Core active flow-based constraints</h1>
+    <p class="sub" id="range-label">Loading data…</p>
+  </div>
+  <div class="seg views" role="tablist" aria-label="View">
+    <button data-mode="mtu" class="on" role="tab">Single MTU</button>
+    <button data-mode="stats" role="tab">Statistics</button>
+  </div>
+  <div class="controls stats-only" role="group" aria-label="Time period">
+    <div class="chips" id="quick">
+      <button data-p="all" class="chip">All time</button>
+      <button data-p="last30" class="chip">Last 30 days</button>
+      <button data-p="last90" class="chip">Last 90 days</button>
+      <button data-p="last365" class="chip">Last 12 months</button>
+    </div>
+    <label class="field">Year <select id="year"><option value="">–</option></select></label>
+    <label class="field">Month <select id="month"><option value="">–</option></select></label>
+    <div class="field custom">
+      <span>Custom</span>
+      <input type="date" id="from" aria-label="From date">
+      <span aria-hidden="true">→</span>
+      <input type="date" id="to" aria-label="To date">
+      <button id="apply" class="chip">Apply</button>
+    </div>
+  </div>
+  <div class="controls mtu-only" role="group" aria-label="Market time unit">
+    <label class="field">Delivery day <input type="date" id="mtu-day"></label>
+    <label class="field">MTU <select id="mtu-time"></select></label>
+    <span class="stepper">
+      <button class="chip" id="mtu-prev" aria-label="Previous MTU">◀</button>
+      <button class="chip" id="mtu-next" aria-label="Next MTU">▶</button>
+      <button class="chip" id="mtu-latest">Latest</button>
+    </span>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="map-wrap">
+    <div id="map" aria-label="Map of active constraints"></div>
+    <div class="legend" id="legend" aria-hidden="true"></div>
+  </section>
+
+  <aside class="panel">
+    <!-- single MTU -->
+    <section class="card mtu-only" id="mtu-card">
+      <h2 id="mtu-title">Active constraints</h2>
+      <div class="stats" id="mtu-stats"></div>
+      <div class="table-wrap tall"><table id="mtu-table"></table></div>
+      <p class="note">Shadow price: how much day-ahead welfare would rise per extra MW of margin on that CNEC (€/MW per hour).
+        Zone pair: the two zones whose exchange loads the CNEC most (largest zone-to-zone PTDF); spread is the price of the second
+        minus the first.</p>
+    </section>
+
+    <!-- statistics -->
+    <section class="card stats-only">
+      <div class="filters">
+        <label class="field">Zone (TSO)
+          <select id="zone"><option value="">All zones</option></select></label>
+        <label class="field">Group by
+          <select id="group">
+            <option value="el">Network element</option>
+            <option value="cnec">CNEC (element + contingency)</option>
+          </select></label>
+        <label class="field">Rank by
+          <select id="rank">
+            <option value="h">Active hours</option>
+            <option value="sp">Sum of shadow prices</option>
+            <option value="mx">Highest shadow price</option>
+          </select></label>
+      </div>
+      <div class="stats" id="zone-stats"></div>
+      <div class="table-wrap tall"><table id="stats-table"></table></div>
+    </section>
+    <section class="card stats-only" id="detail" hidden></section>
+
+    <section class="card how">
+      <h3>How to read this</h3>
+      <ul class="howto">
+        <li><b>Lines and dots</b> are active (binding) CNECs placed at their substations, matched by name to OpenStreetMap.
+          A dashed outline means the location is approximate (zone centre) or virtual (e.g. the ALEGrO external constraint).</li>
+        <li><b>Single MTU</b>: colour and width show the shadow price; zones are coloured by their price relative to the Core
+          average in that MTU.</li>
+        <li><b>Statistics</b>: width shows how often the element was active in the selected period, colour its average shadow price.</li>
+      </ul>
+    </section>
+    <p class="foot">Data: <a href="https://publicationtool.jao.eu/core/" target="_blank" rel="noopener">JAO Publication Tool</a>
+      (active constraints, price spreads), updated daily. Substations © OpenStreetMap contributors. <span id="generated"></span></p>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
