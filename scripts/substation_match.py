@@ -42,7 +42,18 @@ de la le les du des van der den het am an im
 trafo trafos transformer transformator pst ss sammelschiene busbar coupler kuppel
 weiss schwarz rot blau gelb grun gruen wit zwart rood blauw geel black white red blue green
 ge sw ws rt bl gn nord sud ost west
+se est es at ats atr ptr
 """.split())
+STOP_F = {w.replace("ae", "a").replace("oe", "o").replace("ue", "u") for w in STOP}
+
+
+# abbreviations used by TSOs in CNEC names
+ABBREV = {"mee": "meeden", "avlgm": "avelgem", "drt": "doetinchem", "gtbg": "geertruidenberg", "kriml": "krimpen",
+          "mbr": "maasbracht", "zvl": "zandvliet", "doel": "doel"}
+
+
+def _fold(t: str) -> str:
+    return t.replace("ae", "a").replace("oe", "o").replace("ue", "u")
 
 
 def strip_accents(s: str) -> str:
@@ -53,14 +64,17 @@ def strip_accents(s: str) -> str:
 
 def tokens(name: str) -> list[str]:
     s = strip_accents(str(name)).lower()
-    s = s.replace("ae", "a").replace("oe", "o").replace("ue", "u")   # Dürnrohr == Duernrohr
-    s = re.sub(r"\bst\.?[\s-]", "saint ", s)                         # St-Vulbas == Saint-Vulbas
-    s = re.sub(r"\bste\.?[\s-]", "sainte ", s)
+    s = re.sub(r"\bst(\.\s*|[\s-]+)", "saint ", s)                  # St-Vulbas, St.Peter == Saint ...
+    s = re.sub(r"\bste(\.\s*|[\s-]+)", "sainte ", s)
+    s = re.sub(r"([a-z])(\d)", r"\1 \2", s)                         # AVLGM380 -> avlgm 380
     s = re.sub(r"[^a-z0-9]+", " ", s)
     out = []
     for t in s.split():
-        if (t in STOP or t.isdigit() or re.fullmatch(r"\d+[a-z]?", t) or re.fullmatch(r"\d+kv", t)
-                or re.fullmatch(r"[a-z]{1,3}\d+[a-z]?", t)):          # equipment codes like TA01, L1
+        if t in STOP or any(ch.isdigit() for ch in t):              # numbers and codes like TA01
+            continue
+        t = ABBREV.get(t, t)
+        t = _fold(t)                                                # Dürnrohr == Duernrohr
+        if t in STOP_F or t in out:
             continue
         out.append(t)
     return out
@@ -78,8 +92,8 @@ def score(q: list[str], c: list[str]) -> float:
             hit += w
         elif len(t) == 1 and any(x.startswith(t) for x in c):           # "r" in "r sobota"
             hit += w * 0.9
-        elif len(t) >= 4 and any(x.startswith(t) or t.startswith(x) and len(x) >= 4 for x in c):
-            hit += 0.85
+        elif len(t) >= 5 and any(x.startswith(t) or t.startswith(x) and len(x) >= 5 for x in c):
+            hit += 0.8
         else:
             best = max(difflib.SequenceMatcher(None, t, x).ratio() for x in c)
             if best >= 0.85 and len(t) >= 5:
@@ -88,18 +102,28 @@ def score(q: list[str], c: list[str]) -> float:
         return 0.0
     s = hit / total
     extra = max(0, len(c) - len(q))
-    return s - 0.04 * extra
+    s -= 0.04 * extra
+    # the candidate's whole name is at the start of the query ("lambsheim" in "lambsheim buerst w")
+    if c and q[: len(c)] == c and len(c[0]) >= 3:
+        s = max(s, 1.0 - 0.03 * (len(q) - len(c)))
+    return s
 
 
 class Matcher:
     def __init__(self, osm: list[dict], overrides_csv: Path | None = None):
         self.by_country: dict[str | None, list[tuple[list[str], dict]]] = defaultdict(list)
-        self.first_token: dict[tuple[str | None, str], list[int]] = defaultdict(list)
+        # token index per country: exact token and 4-letter prefix -> candidate positions
+        self.index: dict[tuple[str | None, str], set[int]] = defaultdict(set)
         for s in osm:
             for n in s["names"]:
                 tk = tokens(n)
                 if tk:
-                    self.by_country[s["country"]].append((tk, s))
+                    lst = self.by_country[s["country"]]
+                    lst.append((tk, s))
+                    for t in tk:
+                        if len(t) >= 2:
+                            self.index[(s["country"], t)].add(len(lst) - 1)
+                            self.index[(s["country"], "~" + t[:4])].add(len(lst) - 1)
         self.overrides = {}
         if overrides_csv and overrides_csv.exists():
             with open(overrides_csv, newline="", encoding="utf-8") as f:
@@ -126,7 +150,12 @@ class Matcher:
                 pools = [country] if country else []
                 pools += [c for c in self.by_country if c not in pools]   # neighbours as a fallback
                 for i, pool in enumerate(pools):
-                    for tk, s in self.by_country.get(pool, []):
+                    lst = self.by_country.get(pool, [])
+                    cand = set()
+                    for t in q:
+                        if len(t) >= 2:
+                            cand |= self.index.get((pool, t), set()) | self.index.get((pool, "~" + t[:4]), set())
+                    for tk, s in (lst[j] for j in cand):
                         sc = score(q, tk)
                         if sc < 0.6:
                             continue
@@ -147,6 +176,7 @@ class Matcher:
 
 def clean_cne(cne: str) -> str:
     s = re.sub(r"\(.*?\)", " ", str(cne))
+    s = re.sub(r"^\s*Y\s*-\s*", " ", s)                              # "Y-Oberzier (...)" three-terminal lines
     s = re.sub(r"^\s*(L|PST|TR|TRAFO|AT|T|LINE|LIGNE)\s+(\d+\s*kV\s*)?", " ", s, flags=re.I)
     s = re.sub(r"\b\d+\s*kV\b", " ", s, flags=re.I)
     s = re.sub(r"\bN0?\s*\d+\b", " ", s)
@@ -157,7 +187,7 @@ def candidate_splits(cne: str) -> list[list[str]]:
     """Possible ways to read substation names out of a CNE name, best guesses first."""
     s = clean_cne(cne)
     out = []
-    spaced = [p.strip(" .") for p in re.split(r"\s+[-–/]\s+|\s*/\s*", s) if p.strip(" .")]
+    spaced = [p.strip(" .") for p in re.split(r"\s+[-–/]\s+", s) if p.strip(" .")]
     if len(spaced) >= 2:
         out.append(spaced[:2])
     # hyphens without spaces: try every cut of the hyphen-separated pieces into two names

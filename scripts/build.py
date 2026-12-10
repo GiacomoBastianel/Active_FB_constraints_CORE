@@ -95,6 +95,36 @@ def zone_points() -> dict:
     return pts
 
 
+# External constraints and HVDC virtual hubs, placed at the link's converter station in Core
+VIRTUAL_SITES = [
+    (r"_AL_|\bAL_|ALEGRO", None),                         # ALEGrO: BE-DE border anchor
+    (r"COBRA", [53.437, 6.862]),                          # COBRAcable, Eemshaven
+    (r"NORNED", [53.434, 6.866]),                         # NorNed, Eemshaven
+    (r"NO2_BIGHUB|NORDLINK", [53.920, 9.376]),            # NordLink, Wilster
+    (r"SE4_BALTIC|BALTIC", [53.895, 10.799]),             # Baltic Cable, Lübeck-Herrenwyk
+    (r"DK2|KONTEK|KRIEGERS", [54.093, 12.207]),           # Kontek / Kriegers Flak, Bentwisch
+    (r"DK1", [54.790, 9.340]),                            # DE-DK1 border
+    (r"SE4_SWEPOL|SWEPOL", [54.502, 16.885]),             # SwePol, Słupsk
+    (r"LT_BIGHUB|LITPOL", [53.818, 22.370]),              # LitPol, Ełk
+    (r"RO_BG", [43.700, 24.900]),                         # RO-BG border
+]
+
+
+def virtual_location(name: str, zp: dict, anchors: dict):
+    if not re.search(r"external constraint|^[A-Z]{2}_[A-Z0-9_]+_(import|export)$|_AL_|_VH|BIGHUB", name, re.I):
+        return None
+    up = name.upper()
+    for pat, pt in VIRTUAL_SITES:
+        if re.search(pat, up):
+            if pt is None:
+                a = anchors.get("BE>DE_LU")
+                return a["pt"] if a else zp.get("BE")
+            return pt
+    m = re.search(r"\b([A-Z]{2})_", up)                  # e.g. "External Constraint PL_export"
+    z = ZONE_OF_COUNTRY.get(m.group(1), m.group(1)) if m else None
+    return zp.get(z) if z in zp else zp.get("BE")
+
+
 def locate(elements: pd.DataFrame, matcher: Matcher | None) -> list[dict]:
     zp = zone_points()
     anchors = json.loads((OUT / "border_anchors.json").read_text())
@@ -104,9 +134,9 @@ def locate(elements: pd.DataFrame, matcher: Matcher | None) -> list[dict]:
         zone = ZONE_OF_COUNTRY.get(country, country) or "?"
         name = str(e.cnecName)
         geo, how, subs = None, "zone", []
-        if re.search(r"external constraint|_AL_|^AL[_ ]|alegro", name, re.I):
-            a = anchors.get("BE>DE_LU")
-            geo, how = ([a["pt"]] if a else [zp.get("BE")]), "virtual"
+        virt = virtual_location(name, zp, anchors)
+        if virt:
+            geo, how = [virt], "virtual"
         elif matcher:
             pts = []
             for part, m in locate_cne(name, country, tso_key(e.tso), matcher):

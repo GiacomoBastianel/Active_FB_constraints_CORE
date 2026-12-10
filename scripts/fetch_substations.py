@@ -19,7 +19,8 @@ SERVERS = ["https://overpass-api.de/api/interpreter",
            "https://overpass.kumi.systems/api/interpreter",
            "https://overpass.private.coffee/api/interpreter"]
 # Core countries plus neighbours where some CNECs end
-COUNTRIES_ISO = ["DE", "NL", "BE", "LU", "FR", "AT", "CZ", "SK", "HU", "PL", "SI", "HR", "RO", "CH", "RS", "IT", "DK"]
+COUNTRIES_ISO = ["DE", "NL", "BE", "LU", "FR", "AT", "CZ", "SK", "HU", "PL", "SI", "HR", "RO", "CH", "RS", "IT", "DK",
+                 "BA", "MD", "UA"]
 QUERY = """[out:json][timeout:600];
 area["ISO3166-1"="{iso}"][admin_level=2]->.a;
 (
@@ -28,7 +29,8 @@ area["ISO3166-1"="{iso}"][admin_level=2]->.a;
 );
 out center tags;"""
 NAME_TAGS = ("name", "alt_name", "old_name", "official_name", "short_name", "name:de", "name:fr", "name:en",
-             "name:hu", "name:cs", "name:sk", "name:pl", "name:sl", "name:hr", "name:ro", "name:nl", "loc_name", "ref")
+             "name:hu", "name:cs", "name:sk", "name:pl", "name:sl", "name:hr", "name:ro", "name:nl", "name:sr-Latn",
+             "name:bs", "name:uk", "name:ru", "int_name", "loc_name", "ref")
 
 
 def max_voltage(v: str | None) -> int:
