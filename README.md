@@ -2,6 +2,7 @@
 
 An interactive map of the **active (binding) flow-based constraints** in Core day-ahead market coupling, built from the
 [JAO Publication Tool](https://publicationtool.jao.eu/core/activeFbConstraints) and updated twice a day.
+The map is accessible at [this link](https://giacomobastianel.github.io/Active_FB_constraints_CORE/#m=mtu&mtu=2026-12-10T13%3A15Z).
 
 **Single MTU** – pick any market time unit since Core flow-based go-live (9 June 2022):
 
