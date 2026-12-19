@@ -505,6 +505,7 @@ TennetGmbh,DE_LU,Altheim - Sittling 219,osm,Altheim -> Umspannwerk Altheim (1.23
 TennetGmbh,DE_LU,Altheim - Sittling 220,osm,Altheim -> Umspannwerk Altheim (1.23); Sittling 220 -> Umspannwerk Sittling (1.23),"48.5857,12.2211 | 48.8381,11.7924"
 TennetGmbh,DE_LU,Bechterdissen - Eickum 1,osm,Bechterdissen -> Bechterdissen (1.23); Eickum 1 -> Eickum (1.23),"51.9991,8.6592 | 52.1053,8.5717"
 TennetGmbh,DE_LU,Borken - Giessen/N 2,osm,Borken -> Borken 380kV (1.23); Giessen/ -> Umspannwerk Gießen Nord (1.23),"51.0614,9.2595 | 50.6057,8.6561"
+TennetGmbh,DE_LU,Brunsbuettel - Buettel BUTL BL,osm,Brunsbuettel -> Umspannwerk Brunsbüttel (TenneT) (1.19); Buettel BUTL BL -> Umspannwerk Büttel (1.12),"53.8963,9.2015 | 53.9160,9.2353"
 TennetGmbh,DE_LU,Brunsbuettel - Buettel BUTL GN,osm,Brunsbuettel -> Umspannwerk Brunsbüttel (TenneT) (1.19); Buettel BUTL GN -> Umspannwerk Büttel (1.12),"53.8963,9.2015 | 53.9160,9.2353"
 TennetGmbh,DE_LU,Brunsbuettel/TTG - Brunsbuettel/50H 952,osm,Brunsbuettel/TTG -> Umspannwerk Brunsbüttel (50Hertz) (1.12); Brunsbuettel/50H 952 -> Umspannwerk Brunsbüttel (TenneT) (1.19),"53.8946,9.2017 | 53.8963,9.2015"
 TennetGmbh,DE_LU,Buettel - Wilster/W WILW GE,osm,Buettel -> Umspannwerk Büttel (1.15); Wilster/W WILW GE -> Umspannwerk Wilster (1.17),"53.9160,9.2353 | 53.9232,9.3449"
